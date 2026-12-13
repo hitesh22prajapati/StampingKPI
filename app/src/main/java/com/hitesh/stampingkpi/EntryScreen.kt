@@ -28,13 +28,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun EntryScreen(data: AppData, update: ((AppData) -> AppData) -> Unit) {
+fun EntryScreen(data: AppData, update: ((AppData) -> AppData) -> Unit, sharedText: String? = null, onSharedUsed: () -> Unit = {}) {
+    // Panel/downtime changes also re-total the main daily entry for that date
+    val upd: ((AppData) -> AppData) -> Unit = { f -> update { d -> syncChanged(d, f(d)) } }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        WhatsAppCard(data, upd, sharedText, onSharedUsed)
         DailyForm(data, update)
         ScrapForm(data, update)
+        RecentIndividual(data, upd)
     }
 }
 

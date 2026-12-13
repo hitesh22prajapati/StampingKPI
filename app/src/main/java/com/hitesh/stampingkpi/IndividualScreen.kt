@@ -38,36 +38,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun IndividualScreen(data: AppData, update: ((AppData) -> AppData) -> Unit, sharedText: String? = null, onSharedUsed: () -> Unit = {}) {
+fun IndividualScreen(data: AppData) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Every individual change also re-totals the main daily entry for that date
-        val upd: ((AppData) -> AppData) -> Unit = { f -> update { d -> syncChanged(d, f(d)) } }
-        var view by rememberSaveable { mutableStateOf(0) }
-        LaunchedEffect(sharedText) { if (!sharedText.isNullOrBlank()) view = 1 }
         Column {
             Caption("INDIVIDUAL TRACKING")
-            Text(if (view == 0) "Part & issue dashboard" else "Individual entry",
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Caption("Panel-wise FTT and downtime by part and issue. Separate from the main dashboard.")
+            Text("Part & issue dashboard", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Caption("Panel-wise FTT and downtime by part and issue, from the WhatsApp reports entered in the Entry tab.")
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Dashboard", "Entry").forEachIndexed { i, label ->
-                if (view == i) Button(onClick = { view = i }, modifier = Modifier.weight(1f)) { Text(label) }
-                else OutlinedButton(onClick = { view = i }, modifier = Modifier.weight(1f)) { Text(label) }
-            }
-        }
-        if (view == 0) {
-            IndividualSummary(data)
-            ExportCard(data)
-        } else {
-            WhatsAppCard(data, upd, sharedText, onSharedUsed)
-            PanelForm(data, upd)
-            DowntimeForm(data, upd)
-            RecentIndividual(data, upd)
-        }
+        IndividualSummary(data)
+        ExportCard(data)
     }
 }
 
@@ -79,114 +61,6 @@ private fun StepTitle(no: String, title: String) {
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) { Text(no, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold) }
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    }
-}
-
-private fun modelOptions(parts: List<Part>) =
-    parts.map { it.model.ifBlank { "No model" } }.distinct().sortedBy { it.lowercase() }.map { it to it }
-
-private fun panelOptions(parts: List<Part>, model: String) =
-    parts.filter { it.model.ifBlank { "No model" } == model }.map { it.name }.sortedBy { it.lowercase() }.map { it to it }
-
-@Composable
-private fun ModelPanelPickers(
-    parts: List<Part>, model: String, panel: String,
-    onModel: (String) -> Unit, onPanel: (String) -> Unit
-) {
-    Dropdown("Model", modelOptions(parts), model, { onModel(it); onPanel("") }, emptyText = "Add parts in Masters first")
-    Dropdown("Panel", panelOptions(parts, model), panel, onPanel,
-        emptyText = if (model.isEmpty()) "Choose a model first" else "No panels for this model")
-}
-
-@Composable
-private fun PanelForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
-    var date by rememberSaveable { mutableStateOf(todayIso()) }
-    var model by rememberSaveable { mutableStateOf("") }
-    var panel by rememberSaveable { mutableStateOf("") }
-    var produced by rememberSaveable { mutableStateOf("") }
-    var held by rememberSaveable { mutableStateOf("") }
-    var msg by rememberSaveable { mutableStateOf<String?>(null) }
-    var ok by rememberSaveable { mutableStateOf(true) }
-    val existing = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel && it.shift == "" }
-    LaunchedEffect(date, model, panel) {
-        val e = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel && it.shift == "" }
-        if (e != null) { produced = e.produced.toString(); held = e.held.toString() } else { produced = ""; held = "" }
-    }
-
-    SectionCard {
-        StepTitle("01", "Model & panel quantities")
-        DateField(date) { date = it; msg = null }
-        ModelPanelPickers(data.parts, model, panel, { model = it }, { panel = it })
-        NumField("Panel produced quantity", produced, { produced = it })
-        NumField("Panel held quantity", held, { held = it })
-        if (existing != null) Caption("Editing saved quantities for this date, model and panel. Change and tap Save.", GoodColor)
-        Button(onClick = {
-            val p = produced.toIntOrNull(); val h = held.toIntOrNull()
-            val problems = buildList {
-                if (model.isEmpty()) add("choose a model")
-                if (panel.isEmpty()) add("choose a panel")
-                if (p == null || p <= 0) add("enter panel produced quantity")
-                if (h == null) add("enter panel held quantity (0 if none)")
-                if (p != null && h != null && h > p) add("held can't be more than produced")
-            }
-            if (problems.isNotEmpty() || p == null || h == null) {
-                ok = false; msg = "Please " + problems.joinToString("; ") + "."
-            } else {
-                val e = PanelEntry(System.currentTimeMillis(), date, model, panel, p, h)
-                update { d -> d.copy(panels = d.panels.filterNot { it.date == date && it.model == model && it.panel == panel && it.shift == "" } + e) }
-                ok = true
-                msg = "Saved. FTT for $panel: " + fmtPct(100.0 - pct(h, p), 1)
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (existing != null) "Save changes" else "Save panel") }
-        Message(msg, ok)
-    }
-}
-
-@Composable
-private fun DowntimeForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
-    var date by rememberSaveable { mutableStateOf(todayIso()) }
-    var model by rememberSaveable { mutableStateOf("") }
-    var panel by rememberSaveable { mutableStateOf("") }
-    var cause by rememberSaveable { mutableStateOf("") }
-    var minutes by rememberSaveable { mutableStateOf("") }
-    var msg by rememberSaveable { mutableStateOf<String?>(null) }
-    var ok by rememberSaveable { mutableStateOf(true) }
-    val known = knownCauses(data)
-    val typed = cause.trim().lowercase()
-    val suggestions = known.filter { typed.isEmpty() || (it.lowercase().contains(typed) && it.lowercase() != typed) }.take(12)
-
-    SectionCard {
-        StepTitle("02", "Downtime by part & issue")
-        DateField(date) { date = it; msg = null }
-        ModelPanelPickers(data.parts, model, panel, { model = it }, { panel = it })
-        TextInput("Issue / cause", cause, { cause = it })
-        if (suggestions.isNotEmpty()) {
-            Caption(if (typed.isEmpty()) "Issues used before (tap to pick)" else "Matching issues")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(suggestions) { c -> SuggestionChip(onClick = { cause = c }, label = { Text(c) }) }
-            }
-        }
-        NumField("Downtime minutes", minutes, { minutes = it })
-        Button(onClick = {
-            val m = minutes.toIntOrNull()
-            val problems = buildList {
-                if (model.isEmpty()) add("choose a model")
-                if (panel.isEmpty()) add("choose a panel")
-                if (cause.isBlank()) add("enter the issue")
-                if (m == null || m <= 0) add("enter downtime minutes")
-            }
-            if (problems.isNotEmpty() || m == null) {
-                ok = false; msg = "Please " + problems.joinToString("; ") + "."
-            } else {
-                // Reuse the earlier spelling if this cause was typed before
-                val c = known.firstOrNull { it.equals(cause.trim(), ignoreCase = true) } ?: cause.trim()
-                val e = DowntimeEntry(System.currentTimeMillis(), date, model, panel, c, m)
-                update { d -> d.copy(downtimes = d.downtimes + e) }
-                ok = true; msg = "Downtime saved: $c, $m min."
-                cause = ""; minutes = ""
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Save downtime") }
-        Message(msg, ok)
     }
 }
 
@@ -262,9 +136,10 @@ private fun IndividualSummary(data: AppData) {
 }
 
 @Composable
-private fun RecentIndividual(data: AppData, update: ((AppData) -> AppData) -> Unit) {
+fun RecentIndividual(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     SectionCard {
-        StepTitle("03", "Latest entries")
+        Text("Imported panel reports", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Caption("Delete a wrong import here; main daily totals update automatically.")
         Text("Panel quantities", fontWeight = FontWeight.Medium)
         val pw = listOf(0.9f, 1.5f, 1f)
         TableRow(listOf("Date", "Panel", "Prod / held"), pw, header = true, trailing = {})
