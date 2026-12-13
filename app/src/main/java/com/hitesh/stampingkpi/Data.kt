@@ -15,11 +15,11 @@ data class DayEntry(
     val downtimeMin: Int
 )
 
-data class ScrapEntry(val id: Long, val date: String, val part: String, val qty: Int)
+data class ScrapEntry(val id: Long, val date: String, val part: String, val qty: Int, val src: String = "")
 
-data class PanelEntry(val id: Long, val date: String, val model: String, val panel: String, val produced: Int, val held: Int)
+data class PanelEntry(val id: Long, val date: String, val model: String, val panel: String, val produced: Int, val held: Int, val shift: String = "")
 
-data class DowntimeEntry(val id: Long, val date: String, val model: String, val panel: String, val cause: String, val minutes: Int)
+data class DowntimeEntry(val id: Long, val date: String, val model: String, val panel: String, val cause: String, val minutes: Int, val src: String = "")
 
 data class Targets(val downtimeMax: Double = 2.5, val fttMin: Double = 95.0, val rejMax: Double = 50.0)
 
@@ -61,7 +61,7 @@ class Store(private val file: File) {
             )
         }
         val scrap = o.optJSONArray("scrap").objects().map {
-            ScrapEntry(it.getLong("id"), it.getString("date"), it.getString("part"), it.getInt("qty"))
+            ScrapEntry(it.getLong("id"), it.getString("date"), it.getString("part"), it.getInt("qty"), it.optString("src", ""))
         }
         val t = o.optJSONObject("targets")
         val targets = if (t == null) Targets() else Targets(
@@ -69,11 +69,11 @@ class Store(private val file: File) {
         )
         val panels = o.optJSONArray("panels").objects().map {
             PanelEntry(it.getLong("id"), it.getString("date"), it.getString("model"), it.getString("panel"),
-                it.getInt("produced"), it.getInt("held"))
+                it.getInt("produced"), it.getInt("held"), it.optString("shift", ""))
         }
         val downtimes = o.optJSONArray("downtimes").objects().map {
             DowntimeEntry(it.getLong("id"), it.getString("date"), it.getString("model"), it.getString("panel"),
-                it.getString("cause"), it.getInt("minutes"))
+                it.getString("cause"), it.getInt("minutes"), it.optString("src", ""))
         }
         return AppData(parts, days, scrap, targets, panels, downtimes)
     }
@@ -88,15 +88,15 @@ class Store(private val file: File) {
                 .put("availableMin", it.availableMin).put("downtimeMin", it.downtimeMin)
         }))
         put("scrap", JSONArray(d.scrap.map {
-            JSONObject().put("id", it.id).put("date", it.date).put("part", it.part).put("qty", it.qty)
+            JSONObject().put("id", it.id).put("date", it.date).put("part", it.part).put("qty", it.qty).put("src", it.src)
         }))
         put("panels", JSONArray(d.panels.map {
             JSONObject().put("id", it.id).put("date", it.date).put("model", it.model).put("panel", it.panel)
-                .put("produced", it.produced).put("held", it.held)
+                .put("produced", it.produced).put("held", it.held).put("shift", it.shift)
         }))
         put("downtimes", JSONArray(d.downtimes.map {
             JSONObject().put("id", it.id).put("date", it.date).put("model", it.model).put("panel", it.panel)
-                .put("cause", it.cause).put("minutes", it.minutes)
+                .put("cause", it.cause).put("minutes", it.minutes).put("src", it.src)
         }))
         put("targets", JSONObject().put("downtimeMax", d.targets.downtimeMax)
             .put("fttMin", d.targets.fttMin).put("rejMax", d.targets.rejMax))

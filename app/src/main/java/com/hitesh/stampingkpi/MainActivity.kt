@@ -1,5 +1,6 @@
 package com.hitesh.stampingkpi
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,8 +31,23 @@ import androidx.compose.ui.Modifier
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    /** Text shared into the app (e.g. WhatsApp messages via Share). */
+    private val shared = mutableStateOf<String?>(null)
+
+    private fun takeShared(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            shared.value = intent.getStringExtra(Intent.EXTRA_TEXT)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeShared(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) takeShared(intent)
         val store = Store(File(filesDir, "kpi.json"))
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
@@ -41,6 +58,8 @@ class MainActivity : ComponentActivity() {
                     store.save(next)
                 }
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                val sharedText = shared.value
+                LaunchedEffect(sharedText) { if (!sharedText.isNullOrBlank()) tab = 2 }
                 val tabs = listOf("Dashboard" to Icons.Filled.Home, "Entry" to Icons.Filled.Edit, "Individual" to Icons.Filled.Build, "Masters" to Icons.Filled.Settings)
                 Scaffold(
                     bottomBar = {
@@ -60,7 +79,7 @@ class MainActivity : ComponentActivity() {
                         when (tab) {
                             0 -> DashboardScreen(data)
                             1 -> EntryScreen(data, update)
-                            2 -> IndividualScreen(data, update)
+                            2 -> IndividualScreen(data, update, sharedText) { shared.value = null }
                             else -> MastersScreen(data, update)
                         }
                     }

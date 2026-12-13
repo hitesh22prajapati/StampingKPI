@@ -38,12 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun IndividualScreen(data: AppData, update: ((AppData) -> AppData) -> Unit) {
+fun IndividualScreen(data: AppData, update: ((AppData) -> AppData) -> Unit, sharedText: String? = null, onSharedUsed: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         var view by rememberSaveable { mutableStateOf(0) }
+        LaunchedEffect(sharedText) { if (!sharedText.isNullOrBlank()) view = 1 }
         Column {
             Caption("INDIVIDUAL TRACKING")
             Text(if (view == 0) "Part & issue dashboard" else "Individual entry",
@@ -60,6 +61,7 @@ fun IndividualScreen(data: AppData, update: ((AppData) -> AppData) -> Unit) {
             IndividualSummary(data)
             ExportCard(data)
         } else {
+            WhatsAppCard(data, update, sharedText, onSharedUsed)
             PanelForm(data, update)
             DowntimeForm(data, update)
             RecentIndividual(data, update)
@@ -103,9 +105,9 @@ private fun PanelForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     var held by rememberSaveable { mutableStateOf("") }
     var msg by rememberSaveable { mutableStateOf<String?>(null) }
     var ok by rememberSaveable { mutableStateOf(true) }
-    val existing = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel }
+    val existing = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel && it.shift == "" }
     LaunchedEffect(date, model, panel) {
-        val e = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel }
+        val e = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel && it.shift == "" }
         if (e != null) { produced = e.produced.toString(); held = e.held.toString() } else { produced = ""; held = "" }
     }
 
@@ -129,7 +131,7 @@ private fun PanelForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
                 ok = false; msg = "Please " + problems.joinToString("; ") + "."
             } else {
                 val e = PanelEntry(System.currentTimeMillis(), date, model, panel, p, h)
-                update { d -> d.copy(panels = d.panels.filterNot { it.date == date && it.model == model && it.panel == panel } + e) }
+                update { d -> d.copy(panels = d.panels.filterNot { it.date == date && it.model == model && it.panel == panel && it.shift == "" } + e) }
                 ok = true
                 msg = "Saved. FTT for $panel: " + fmtPct(100.0 - pct(h, p), 1)
             }
@@ -268,7 +270,7 @@ private fun RecentIndividual(data: AppData, update: ((AppData) -> AppData) -> Un
         val p = data.panels.sortedWith(compareByDescending<PanelEntry> { it.date }.thenByDescending { it.id }).take(10)
         if (p.isEmpty()) Caption("None yet.")
         p.forEach { e ->
-            TableRow(listOf(fmtDate(e.date).dropLast(5), "${e.panel} (${e.model})", "${fmtInt(e.produced)} / ${fmtInt(e.held)}"), pw, trailing = {
+            TableRow(listOf(fmtDate(e.date).dropLast(5), "${e.panel} (${e.model})" + (if (e.shift.isNotEmpty()) " · ${e.shift}" else ""), "${fmtInt(e.produced)} / ${fmtInt(e.held)}"), pw, trailing = {
                 IconButton(onClick = { update { d -> d.copy(panels = d.panels.filter { it.id != e.id }) } }) {
                     Icon(Icons.Filled.Delete, contentDescription = "Remove entry")
                 }
