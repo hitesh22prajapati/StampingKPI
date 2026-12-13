@@ -81,8 +81,8 @@ class MainActivity : ComponentActivity() {
                 }
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 val sharedText = shared.value
-                LaunchedEffect(sharedText) { if (!sharedText.isNullOrBlank()) tab = 1 }
-                val tabs = listOf("Dashboard" to Icons.Filled.Home, "Entry" to Icons.Filled.Edit, "Part & issue" to Icons.Filled.Build, "Masters" to Icons.Filled.Settings)
+                
+                val tabs = listOf("Dashboard" to Icons.Filled.Home, "Entry" to Icons.Filled.Edit, "Masters" to Icons.Filled.Settings)
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
@@ -100,8 +100,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.padding(pad)) {
                         when (tab) {
                             0 -> DashboardScreen(data)
-                            1 -> EntryScreen(data, update, sharedText) { shared.value = null }
-                            2 -> IndividualScreen(data)
+                            1 -> EntryScreen(data, update)
                             else -> MastersScreen(data, update)
                         }
                     }

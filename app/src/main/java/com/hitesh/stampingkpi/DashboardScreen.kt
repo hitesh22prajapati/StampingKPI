@@ -86,9 +86,9 @@ fun DashboardScreen(data: AppData) {
             KpiCard(
                 title = "FTT (first time through)", targetLabel = "Target ≥ " + trimNum(t.fttMin) + "%",
                 dayValue = s?.let { fmtPct(it.fttDayPct, 1) }, dayGood = s?.let { fttGood(it.fttDayPct) },
-                daySub = s?.let { "Hold ${fmtInt(it.holdDay)} of ${fmtInt(it.partsDay)} parts (${fmtPct(it.holdDayPct, 2)})" },
+                daySub = s?.let { "Hold ${fmtInt(it.holdDay)} of ${fmtInt(it.partsDay)} (${fmtPct(it.holdDayPct, 2)})" },
                 mtdValue = s?.let { fmtPct(it.fttMtdPct, 1) }, mtdGood = s?.let { fttGood(it.fttMtdPct) },
-                mtdSub = s?.let { "Hold ${fmtInt(it.holdMtd)} of ${fmtInt(it.partsMtd)} parts (${fmtPct(it.holdMtdPct, 2)})" },
+                mtdSub = s?.let { "Hold ${fmtInt(it.holdMtd)} of ${fmtInt(it.partsMtd)} (${fmtPct(it.holdMtdPct, 2)})" },
                 chartLabel = "FTT % by day"
             ) {
                 BarChart(tr.map { it.date to it.fttPct }, t.fttMin, true,
@@ -124,7 +124,7 @@ fun DashboardScreen(data: AppData) {
 
         item {
             Caption(
-                "Downtime % = downtime min ÷ available min. Hold % = hold qty ÷ parts produced × 100, " +
+                "Downtime % = downtime ÷ production time. Hold % = hold qty ÷ qty produced × 100, " +
                     "FTT % = 100 − hold %. Rejection cost per vehicle = Σ (part price × scrap qty) ÷ vehicles rolled out. " +
                     "MTD adds up the month's totals first, then divides."
             )
@@ -183,7 +183,7 @@ fun ExportCard(data: AppData) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     SectionCard {
         Text("Export report", style = MaterialTheme.typography.titleMedium)
-        Caption("Covers the month of the latest entry: main dashboard + part & issue tracking.")
+        Caption("Covers the month of the latest entry, up to that day.")
         listOf(false to "PDF", true to "Excel").forEach { (excel, label) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedButton(

@@ -149,7 +149,7 @@ private fun writeXlsx(file: File, r: Report) {
             row(t("FTT %"), n(s.fttDayPct / 100, ST_PCT1), n(s.fttMtdPct / 100, ST_PCT1), t("≥ ${trimNum(tg.fttMin)}%"),
                 st(s.fttDayPct >= tg.fttMin), st(s.fttMtdPct >= tg.fttMin))
             row(t("Hold qty"), n(s.holdDay, ST_INT), n(s.holdMtd, ST_INT))
-            row(t("Parts produced"), n(s.partsDay, ST_INT), n(s.partsMtd, ST_INT))
+            row(t("Qty produced"), n(s.partsDay, ST_INT), n(s.partsMtd, ST_INT))
             row(t("Rejection cost / vehicle (₹)"), n(s.rejDayPerVeh, ST_INR1), n(s.rejMtdPerVeh, ST_INR1), t("≤ ₹${trimNum(tg.rejMax)}"),
                 st(s.rejDayPerVeh <= tg.rejMax), st(s.rejMtdPerVeh <= tg.rejMax))
             row(t("Rejection cost total (₹)"), n(s.rejDayCost, ST_INR0), n(s.rejMtdCost, ST_INR0))
@@ -160,7 +160,7 @@ private fun writeXlsx(file: File, r: Report) {
 
     // Daily
     sheets += Sheet("Daily", listOf(12.0, 12.0, 12.0, 10.0, 10.0, 12.0, 12.0, 11.0, 14.0, 14.0)).apply {
-        row(*listOf("Date", "Vehicles rolled out", "Parts produced", "Hold qty", "FTT %", "Available min", "Downtime min",
+        row(*listOf("Date", "Vehicles rolled out", "Qty produced", "Hold qty", "FTT %", "Production time min", "Downtime min",
             "Downtime %", "Rejection cost ₹", "Rej cost / vehicle ₹").map { t(it, ST_HEAD) }.toTypedArray())
         r.data.days.sortedBy { it.date }.forEach { d ->
             val cost = dayCost(r, d.date)
@@ -520,14 +520,14 @@ private fun writePdf(file: File, r: Report) {
             fmtPct(s.dtMtdPct, 2) to null, inr(s.rejMtdCost, 0) to null, inr(s.rejMtdPerVeh, 1) to null)
     }
     p.table("Daily figures", APP_NAME,
-        listOf("Date", "Vehicles", "Parts", "Hold", "FTT %", "Avail min", "Down min", "Down %", "Rej cost", "₹/vehicle"),
+        listOf("Date", "Vehicles", "Parts", "Hold", "FTT %", "Prod time", "Down min", "Down %", "Rej cost", "₹/vehicle"),
         dayRows, listOf(46f, 46f, 52f, 40f, 50f, 52f, 52f, 50f, 66f, 69f), (1..9).toSet(), boldLast = s != null)
 
     p.table("MTD scrap by part", APP_NAME, listOf("Part", "Model", "Qty", "Cost"),
         r.byPart.map { listOf(it.part to null, it.model to null, fmtInt(it.qty) to null, inr(it.cost, 0) to null) },
         listOf(200f, 100f, 80f, 143f), setOf(2, 3))
 
-    p.c.drawText("Downtime % = downtime ÷ available min · FTT % = 100 − hold ÷ parts produced × 100 · Rejection cost/vehicle = Σ(price × scrap qty) ÷ vehicles rolled out",
+    p.c.drawText("Downtime % = downtime ÷ production time · FTT % = 100 − hold ÷ qty produced × 100 · Rejection cost/vehicle = Σ(price × scrap qty) ÷ vehicles rolled out",
         M, PH - 24f, p.paint(MUT, 6.5f))
 
     // ---------- Page 2: individual tracking ----------

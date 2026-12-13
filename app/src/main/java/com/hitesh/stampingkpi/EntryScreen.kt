@@ -35,10 +35,8 @@ fun EntryScreen(data: AppData, update: ((AppData) -> AppData) -> Unit, sharedTex
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        WhatsAppCard(data, upd, sharedText, onSharedUsed)
         DailyForm(data, update)
         ScrapForm(data, update)
-        RecentIndividual(data, upd)
     }
 }
 
@@ -73,25 +71,25 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
         if (existing != null && existing.rollout == 0) Caption("Vehicles rolled out is still missing for this date.", BadColor)
         if (existing != null) Caption("Editing saved figures for ${fmtDate(date)}. Change any value and tap Save day.", GoodColor)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Vehicles rolled out", rollout, { rollout = it }, modifier = Modifier.weight(1f))
-            NumField("Parts produced", parts, { parts = it }, modifier = Modifier.weight(1f))
+            NumField("Qty produced", parts, { parts = it }, modifier = Modifier.weight(1f))
+            NumField("Hold qty", hold, { hold = it }, modifier = Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Hold qty", hold, { hold = it }, modifier = Modifier.weight(1f))
-            NumField("Available min", avail, { avail = it }, modifier = Modifier.weight(1f))
+            NumField("Downtime (min)", down, { down = it }, modifier = Modifier.weight(1f))
+            NumField("Production time (min)", avail, { avail = it }, modifier = Modifier.weight(1f))
         }
-        NumField("Downtime min", down, { down = it })
+        NumField("Vehicles rolled out (for rejection cost)", rollout, { rollout = it })
         Button(onClick = {
             val r = rollout.toIntOrNull(); val p = parts.toIntOrNull(); val h = hold.toIntOrNull()
             val a = avail.toIntOrNull(); val d = down.toIntOrNull()
             val problems = buildList {
                 if (r == null || r <= 0) add("enter vehicles rolled out")
-                if (p == null || p <= 0) add("enter parts produced")
+                if (p == null || p <= 0) add("enter qty produced")
                 if (h == null) add("enter hold qty (0 if none)")
-                if (a == null || a <= 0) add("enter available minutes")
+                if (a == null || a <= 0) add("enter production time")
                 if (d == null) add("enter downtime minutes (0 if none)")
-                if (p != null && h != null && h > p) add("hold qty can't be more than parts produced")
-                if (a != null && d != null && d > a) add("downtime can't be more than available minutes")
+                if (p != null && h != null && h > p) add("hold qty can't be more than qty produced")
+                if (a != null && d != null && d > a) add("downtime can't be more than production time")
             }
             if (problems.isNotEmpty() || r == null || p == null || h == null || a == null || d == null) {
                 ok = false
@@ -106,12 +104,12 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
 
         Caption("Saved days (tap Edit to change one)")
         val w = listOf(1.1f, 0.8f, 0.8f, 0.7f)
-        TableRow(listOf("Date", "Vehicles", "Parts", "Down"), w, header = true, trailingWeight = 1.3f, trailing = {})
+        TableRow(listOf("Date", "Qty", "Hold", "DT min"), w, header = true, trailingWeight = 1.3f, trailing = {})
         HorizontalDivider()
         val saved = data.days.sortedByDescending { it.date }.take(15)
         if (saved.isEmpty()) Caption("None yet.")
         saved.forEach { e ->
-            TableRow(listOf(fmtDate(e.date).dropLast(5), fmtInt(e.rollout), fmtInt(e.partsProduced), fmtInt(e.downtimeMin)), w, trailingWeight = 1.3f, trailing = {
+            TableRow(listOf(fmtDate(e.date).dropLast(5), fmtInt(e.partsProduced), fmtInt(e.holdQty), fmtInt(e.downtimeMin)), w, trailingWeight = 1.3f, trailing = {
                 Row {
                     TextButton(onClick = { date = e.date; msg = null }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Edit") }
                     IconButton(onClick = { update { d -> d.copy(days = d.days.filter { it.date != e.date }) } }) {
