@@ -16,6 +16,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +49,22 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     var msg by rememberSaveable { mutableStateOf<String?>(null) }
     var ok by rememberSaveable { mutableStateOf(true) }
     val existing = data.days.firstOrNull { it.date == date }
+    // When a saved date is picked, show its saved figures so they can be edited
+    LaunchedEffect(date) {
+        val e = data.days.firstOrNull { it.date == date }
+        if (e != null) {
+            rollout = e.rollout.toString(); parts = e.partsProduced.toString(); hold = e.holdQty.toString()
+            avail = e.availableMin.toString(); down = e.downtimeMin.toString()
+        } else {
+            rollout = ""; parts = ""; hold = ""; down = ""
+            if (avail.isBlank()) avail = "960"
+        }
+    }
 
     SectionCard {
         Text("Daily entry", style = MaterialTheme.typography.titleMedium)
         DateField(date) { date = it; msg = null }
-        if (existing != null) Caption("This date is already saved. Saving again replaces it.")
+        if (existing != null) Caption("Editing saved figures for ${fmtDate(date)}. Change any value and tap Save day.", GoodColor)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Vehicles rolled out", rollout, { rollout = it }, modifier = Modifier.weight(1f))
             NumField("Parts produced", parts, { parts = it }, modifier = Modifier.weight(1f))
@@ -78,11 +92,27 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
             } else {
                 val entry = DayEntry(date, r, p, h, a, d)
                 update { it.copy(days = it.days.filter { e -> e.date != date } + entry) }
-                ok = true; msg = "Day saved."
-                rollout = ""; parts = ""; hold = ""; down = ""
+                ok = true; msg = if (existing != null) "Changes saved for ${fmtDate(date)}." else "Day saved for ${fmtDate(date)}."
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Save day") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (existing != null) "Save changes" else "Save day") }
         Message(msg, ok)
+
+        Caption("Saved days (tap Edit to change one)")
+        val w = listOf(1.1f, 0.8f, 0.8f, 0.7f)
+        TableRow(listOf("Date", "Vehicles", "Parts", "Down"), w, header = true, trailingWeight = 1.3f, trailing = {})
+        HorizontalDivider()
+        val saved = data.days.sortedByDescending { it.date }.take(15)
+        if (saved.isEmpty()) Caption("None yet.")
+        saved.forEach { e ->
+            TableRow(listOf(fmtDate(e.date).dropLast(5), fmtInt(e.rollout), fmtInt(e.partsProduced), fmtInt(e.downtimeMin)), w, trailingWeight = 1.3f, trailing = {
+                Row {
+                    TextButton(onClick = { date = e.date; msg = null }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Edit") }
+                    IconButton(onClick = { update { d -> d.copy(days = d.days.filter { it.date != e.date }) } }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete ${e.date}")
+                    }
+                }
+            })
+        }
     }
 }
 

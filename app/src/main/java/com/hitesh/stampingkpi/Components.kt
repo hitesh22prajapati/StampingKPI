@@ -182,7 +182,7 @@ fun Message(text: String?, good: Boolean) {
 
 /** A row of table cells; weights keep columns lined up. */
 @Composable
-fun TableRow(cells: List<String>, weights: List<Float>, header: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
+fun TableRow(cells: List<String>, weights: List<Float>, header: Boolean = false, trailingWeight: Float = 0.5f, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         cells.forEachIndexed { i, c ->
             Text(
@@ -194,7 +194,7 @@ fun TableRow(cells: List<String>, weights: List<Float>, header: Boolean = false,
                 textAlign = if (i >= 2) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start
             )
         }
-        if (trailing != null) Box(Modifier.weight(0.5f)) { trailing() }
+        if (trailing != null) Box(Modifier.weight(trailingWeight)) { trailing() }
     }
 }
 

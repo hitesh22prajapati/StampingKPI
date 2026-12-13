@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,6 +104,10 @@ private fun PanelForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     var msg by rememberSaveable { mutableStateOf<String?>(null) }
     var ok by rememberSaveable { mutableStateOf(true) }
     val existing = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel }
+    LaunchedEffect(date, model, panel) {
+        val e = data.panels.firstOrNull { it.date == date && it.model == model && it.panel == panel }
+        if (e != null) { produced = e.produced.toString(); held = e.held.toString() } else { produced = ""; held = "" }
+    }
 
     SectionCard {
         StepTitle("01", "Model & panel quantities")
@@ -110,7 +115,7 @@ private fun PanelForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
         ModelPanelPickers(data.parts, model, panel, { model = it }, { panel = it })
         NumField("Panel produced quantity", produced, { produced = it })
         NumField("Panel held quantity", held, { held = it })
-        if (existing != null) Caption("Already saved for this date, model and panel. Saving again replaces it.")
+        if (existing != null) Caption("Editing saved quantities for this date, model and panel. Change and tap Save.", GoodColor)
         Button(onClick = {
             val p = produced.toIntOrNull(); val h = held.toIntOrNull()
             val problems = buildList {
@@ -127,9 +132,8 @@ private fun PanelForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
                 update { d -> d.copy(panels = d.panels.filterNot { it.date == date && it.model == model && it.panel == panel } + e) }
                 ok = true
                 msg = "Saved. FTT for $panel: " + fmtPct(100.0 - pct(h, p), 1)
-                produced = ""; held = ""
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Save panel") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (existing != null) "Save changes" else "Save panel") }
         Message(msg, ok)
     }
 }
