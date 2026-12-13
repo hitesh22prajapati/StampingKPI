@@ -247,3 +247,33 @@ fun partDowntime(d: AppData, day: String): List<PartDowntime> {
         }
         .sortedByDescending { it.mtdMin }
 }
+
+// ---------- Main daily entry totals from individual data ----------
+
+/** For a date with panel/downtime entries, main parts produced, hold and downtime = sum of all panels. Vehicles and available min are kept. */
+fun syncMainDay(d: AppData, date: String): AppData {
+    val ps = d.panels.filter { it.date == date }
+    val ds = d.downtimes.filter { it.date == date }
+    if (ps.isEmpty() && ds.isEmpty()) return d
+    val old = d.days.firstOrNull { it.date == date }
+    val e = DayEntry(
+        date = date,
+        rollout = old?.rollout ?: 0,
+        partsProduced = if (ps.isNotEmpty()) ps.sumOf { it.produced } else old?.partsProduced ?: 0,
+        holdQty = if (ps.isNotEmpty()) ps.sumOf { it.held } else old?.holdQty ?: 0,
+        availableMin = old?.availableMin ?: 960,
+        downtimeMin = ds.sumOf { it.minutes }
+    )
+    return d.copy(days = d.days.filter { it.date != date } + e)
+}
+
+/** Re-totals every date whose panel or downtime entries changed between old and new. */
+fun syncChanged(old: AppData, new: AppData): AppData {
+    val op = old.panels.toSet(); val np = new.panels.toSet()
+    val od = old.downtimes.toSet(); val nd = new.downtimes.toSet()
+    val dates = ((op - np) + (np - op)).map { it.date } + ((od - nd) + (nd - od)).map { it.date }
+    return dates.toSet().fold(new) { acc, date -> syncMainDay(acc, date) }
+}
+
+/** True if this date's main totals come from individual entries. */
+fun hasIndividual(d: AppData, date: String) = d.panels.any { it.date == date } || d.downtimes.any { it.date == date }

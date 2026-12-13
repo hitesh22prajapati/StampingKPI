@@ -50,6 +50,14 @@ fun DashboardScreen(data: AppData) {
                 }
             }
         } else {
+            val missing = data.days.filter { it.rollout == 0 }.map { it.date }.sorted()
+            if (missing.isNotEmpty()) item {
+                SectionCard {
+                    Text("Vehicles rolled out missing", fontWeight = FontWeight.Medium, color = BadColor)
+                    Caption("Enter it in the Entry tab for: " + missing.joinToString(", ") { fmtDate(it).dropLast(5) } +
+                        ". Rejection cost per vehicle is not correct until then.")
+                }
+            }
             item {
                 Text(buildAnnotatedString {
                     append("On "); bold(fmtDate(s.day), null)

@@ -50,10 +50,10 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     var ok by rememberSaveable { mutableStateOf(true) }
     val existing = data.days.firstOrNull { it.date == date }
     // When a saved date is picked, show its saved figures so they can be edited
-    LaunchedEffect(date) {
-        val e = data.days.firstOrNull { it.date == date }
+    LaunchedEffect(date, existing) {
+        val e = existing
         if (e != null) {
-            rollout = e.rollout.toString(); parts = e.partsProduced.toString(); hold = e.holdQty.toString()
+            rollout = if (e.rollout > 0) e.rollout.toString() else ""; parts = e.partsProduced.toString(); hold = e.holdQty.toString()
             avail = e.availableMin.toString(); down = e.downtimeMin.toString()
         } else {
             rollout = ""; parts = ""; hold = ""; down = ""
@@ -64,6 +64,9 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     SectionCard {
         Text("Daily entry", style = MaterialTheme.typography.titleMedium)
         DateField(date) { date = it; msg = null }
+        val fromPanels = hasIndividual(data, date)
+        if (fromPanels) Caption("Parts produced, hold qty and downtime are the totals of all panel entries for this date (WhatsApp / Individual). Enter vehicles rolled out.", MaterialTheme.colorScheme.tertiary)
+        if (existing != null && existing.rollout == 0) Caption("Vehicles rolled out is still missing for this date.", BadColor)
         if (existing != null) Caption("Editing saved figures for ${fmtDate(date)}. Change any value and tap Save day.", GoodColor)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Vehicles rolled out", rollout, { rollout = it }, modifier = Modifier.weight(1f))

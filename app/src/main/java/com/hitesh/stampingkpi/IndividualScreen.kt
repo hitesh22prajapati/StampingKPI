@@ -43,6 +43,8 @@ fun IndividualScreen(data: AppData, update: ((AppData) -> AppData) -> Unit, shar
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Every individual change also re-totals the main daily entry for that date
+        val upd: ((AppData) -> AppData) -> Unit = { f -> update { d -> syncChanged(d, f(d)) } }
         var view by rememberSaveable { mutableStateOf(0) }
         LaunchedEffect(sharedText) { if (!sharedText.isNullOrBlank()) view = 1 }
         Column {
@@ -61,10 +63,10 @@ fun IndividualScreen(data: AppData, update: ((AppData) -> AppData) -> Unit, shar
             IndividualSummary(data)
             ExportCard(data)
         } else {
-            WhatsAppCard(data, update, sharedText, onSharedUsed)
-            PanelForm(data, update)
-            DowntimeForm(data, update)
-            RecentIndividual(data, update)
+            WhatsAppCard(data, upd, sharedText, onSharedUsed)
+            PanelForm(data, upd)
+            DowntimeForm(data, upd)
+            RecentIndividual(data, upd)
         }
     }
 }
