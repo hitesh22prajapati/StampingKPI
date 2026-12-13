@@ -7,6 +7,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
                     store.save(next)
                 }
                 var tab by rememberSaveable { mutableIntStateOf(0) }
-                val tabs = listOf("Dashboard" to Icons.Filled.Home, "Entry" to Icons.Filled.Edit, "Masters" to Icons.Filled.Settings)
+                val tabs = listOf("Dashboard" to Icons.Filled.Home, "Entry" to Icons.Filled.Edit, "Individual" to Icons.Filled.Build, "Masters" to Icons.Filled.Settings)
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
                         when (tab) {
                             0 -> DashboardScreen(data)
                             1 -> EntryScreen(data, update)
+                            2 -> IndividualScreen(data, update)
                             else -> MastersScreen(data, update)
                         }
                     }

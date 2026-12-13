@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "StampingKPI"
+rootProject.name = "ToolAndDieDPR"
 include(":app")

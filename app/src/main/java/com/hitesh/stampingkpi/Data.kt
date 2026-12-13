@@ -17,13 +17,19 @@ data class DayEntry(
 
 data class ScrapEntry(val id: Long, val date: String, val part: String, val qty: Int)
 
+data class PanelEntry(val id: Long, val date: String, val model: String, val panel: String, val produced: Int, val held: Int)
+
+data class DowntimeEntry(val id: Long, val date: String, val model: String, val panel: String, val cause: String, val minutes: Int)
+
 data class Targets(val downtimeMax: Double = 2.5, val fttMin: Double = 95.0, val rejMax: Double = 50.0)
 
 data class AppData(
     val parts: List<Part> = emptyList(),
     val days: List<DayEntry> = emptyList(),
     val scrap: List<ScrapEntry> = emptyList(),
-    val targets: Targets = Targets()
+    val targets: Targets = Targets(),
+    val panels: List<PanelEntry> = emptyList(),
+    val downtimes: List<DowntimeEntry> = emptyList()
 )
 
 /** Saves everything in one JSON file in the app's private storage. */
@@ -61,7 +67,15 @@ class Store(private val file: File) {
         val targets = if (t == null) Targets() else Targets(
             t.optDouble("downtimeMax", 2.5), t.optDouble("fttMin", 95.0), t.optDouble("rejMax", 50.0)
         )
-        return AppData(parts, days, scrap, targets)
+        val panels = o.optJSONArray("panels").objects().map {
+            PanelEntry(it.getLong("id"), it.getString("date"), it.getString("model"), it.getString("panel"),
+                it.getInt("produced"), it.getInt("held"))
+        }
+        val downtimes = o.optJSONArray("downtimes").objects().map {
+            DowntimeEntry(it.getLong("id"), it.getString("date"), it.getString("model"), it.getString("panel"),
+                it.getString("cause"), it.getInt("minutes"))
+        }
+        return AppData(parts, days, scrap, targets, panels, downtimes)
     }
 
     private fun toJson(d: AppData) = JSONObject().apply {
@@ -75,6 +89,14 @@ class Store(private val file: File) {
         }))
         put("scrap", JSONArray(d.scrap.map {
             JSONObject().put("id", it.id).put("date", it.date).put("part", it.part).put("qty", it.qty)
+        }))
+        put("panels", JSONArray(d.panels.map {
+            JSONObject().put("id", it.id).put("date", it.date).put("model", it.model).put("panel", it.panel)
+                .put("produced", it.produced).put("held", it.held)
+        }))
+        put("downtimes", JSONArray(d.downtimes.map {
+            JSONObject().put("id", it.id).put("date", it.date).put("model", it.model).put("panel", it.panel)
+                .put("cause", it.cause).put("minutes", it.minutes)
         }))
         put("targets", JSONObject().put("downtimeMax", d.targets.downtimeMax)
             .put("fttMin", d.targets.fttMin).put("rejMax", d.targets.rejMax))
@@ -98,7 +120,7 @@ data class TrendPoint(val date: String, val downtimePct: Double, val fttPct: Dou
 
 data class PartCost(val part: String, val model: String, val qty: Int, val cost: Double)
 
-private fun pct(a: Number, b: Number): Double = if (b.toDouble() == 0.0) 0.0 else 100.0 * a.toDouble() / b.toDouble()
+fun pct(a: Number, b: Number): Double = if (b.toDouble() == 0.0) 0.0 else 100.0 * a.toDouble() / b.toDouble()
 private fun per(a: Double, b: Int): Double = if (b == 0) 0.0 else a / b
 
 private fun scrapCost(rows: List<ScrapEntry>, price: Map<String, Double>) =
@@ -156,4 +178,72 @@ fun byPart(d: AppData): List<PartCost> {
             PartCost(name, p?.model ?: "", qty, qty * (p?.price ?: 0.0))
         }
         .sortedByDescending { it.cost }
+}
+
+// ---------- Individual tracking ----------
+
+data class PanelFtt(
+    val model: String, val panel: String,
+    val dayProduced: Int, val dayHeld: Int, val mtdProduced: Int, val mtdHeld: Int
+) {
+    val dayFtt: Double? get() = if (dayProduced == 0) null else 100.0 - pct(dayHeld, dayProduced)
+    val mtdFtt: Double get() = 100.0 - pct(mtdHeld, mtdProduced)
+}
+
+data class CauseTotal(val cause: String, val minutes: Int, val count: Int, val share: Double)
+
+/** Latest date with individual data, or null. */
+fun individualDay(d: AppData): String? =
+    (d.panels.map { it.date } + d.downtimes.map { it.date }).maxOrNull()
+
+fun panelFtt(d: AppData, day: String): List<PanelFtt> {
+    val month = day.substring(0, 7)
+    return d.panels.filter { it.date.startsWith(month) && it.date <= day }
+        .groupBy { it.model to it.panel }
+        .map { (k, rows) ->
+            val today = rows.filter { it.date == day }
+            PanelFtt(k.first, k.second, today.sumOf { it.produced }, today.sumOf { it.held },
+                rows.sumOf { it.produced }, rows.sumOf { it.held })
+        }
+        .filter { it.mtdProduced > 0 }
+        .sortedBy { it.mtdFtt }
+}
+
+fun causeTotals(d: AppData, day: String): List<CauseTotal> {
+    val month = day.substring(0, 7)
+    val rows = d.downtimes.filter { it.date.startsWith(month) && it.date <= day }
+    val total = rows.sumOf { it.minutes }
+    return rows.groupBy { it.cause.trim().lowercase() }
+        .map { (_, list) ->
+            val m = list.sumOf { it.minutes }
+            // show the most recently typed spelling of the cause
+            CauseTotal(list.maxBy { it.id }.cause.trim(), m, list.size, pct(m, total))
+        }
+        .sortedByDescending { it.minutes }
+}
+
+/** Causes typed before, most used first; matching ignores case. */
+fun knownCauses(d: AppData): List<String> =
+    d.downtimes.groupBy { it.cause.trim().lowercase() }
+        .map { (_, list) -> list.maxBy { it.id }.cause.trim() to list.size }
+        .sortedByDescending { it.second }
+        .map { it.first }
+
+/** Month (yyyy-MM) a report covers: the latest date with any data. */
+fun reportDay(d: AppData): String? =
+    (d.days.map { it.date } + d.panels.map { it.date } + d.downtimes.map { it.date } + d.scrap.map { it.date }).maxOrNull()
+
+data class PartDowntime(val model: String, val panel: String, val dayMin: Int, val mtdMin: Int, val share: Double, val topCause: String)
+
+fun partDowntime(d: AppData, day: String): List<PartDowntime> {
+    val month = day.substring(0, 7)
+    val rows = d.downtimes.filter { it.date.startsWith(month) && it.date <= day }
+    val total = rows.sumOf { it.minutes }
+    return rows.groupBy { it.model to it.panel }
+        .map { (k, list) ->
+            val m = list.sumOf { it.minutes }
+            val top = list.groupBy { it.cause.trim().lowercase() }.maxBy { e -> e.value.sumOf { it.minutes } }.value.maxBy { it.id }.cause.trim()
+            PartDowntime(k.first, k.second, list.filter { it.date == day }.sumOf { it.minutes }, m, pct(m, total), top)
+        }
+        .sortedByDescending { it.mtdMin }
 }

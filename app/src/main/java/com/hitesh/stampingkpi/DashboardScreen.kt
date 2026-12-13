@@ -36,10 +36,11 @@ fun DashboardScreen(data: AppData) {
     ) {
         item {
             Column(Modifier.padding(top = 16.dp)) {
-                Text("Daily production KPIs", style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif)
+                Text(APP_NAME, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif)
                 Caption("Day = latest entered date; MTD = month to date up to that day.")
             }
         }
+        item { ExportCard(data) }
 
         if (s == null) {
             item {
@@ -165,5 +166,31 @@ private fun BigValue(label: String, value: String?, good: Boolean?, sub: String?
             color = when (good) { true -> GoodColor; false -> BadColor; null -> MaterialTheme.colorScheme.onSurface }
         )
         if (sub != null) Caption(sub)
+    }
+}
+
+/** Share or email the report as PDF or Excel. */
+@Composable
+fun ExportCard(data: AppData) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    SectionCard {
+        Text("Export report", style = MaterialTheme.typography.titleMedium)
+        Caption("Covers the month of the latest entry: main dashboard + part & issue tracking.")
+        listOf(false to "PDF", true to "Excel").forEach { (excel, label) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { exportAndSend(ctx, data, excel = excel, email = false) }, modifier = Modifier.weight(1f)
+                ) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = null)
+                    Text("  Share $label")
+                }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { exportAndSend(ctx, data, excel = excel, email = true) }, modifier = Modifier.weight(1f)
+                ) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Email, contentDescription = null)
+                    Text("  Email $label")
+                }
+            }
+        }
     }
 }

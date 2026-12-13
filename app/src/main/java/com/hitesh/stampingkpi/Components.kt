@@ -2,6 +2,10 @@ package com.hitesh.stampingkpi
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,28 +125,54 @@ fun DateField(date: String, onChange: (String) -> Unit) {
     ) { Text("Date: " + fmtDate(date)) }
 }
 
+/** A dropdown field with a ▼ arrow. options = (value, label). */
 @Composable
-fun PartPicker(parts: List<Part>, selected: String, onSelect: (String) -> Unit) {
+fun Dropdown(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    emptyText: String = "Nothing to choose yet",
+    modifier: Modifier = Modifier
+) {
     var open by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { if (parts.isNotEmpty()) open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                when {
-                    parts.isEmpty() -> "Add parts in Masters first"
-                    selected.isEmpty() -> "Choose part"
-                    else -> selected
-                }
-            )
-        }
+    val shown = options.firstOrNull { it.first == selected }?.second ?: ""
+    Box(modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = shown,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            placeholder = { Text(if (options.isEmpty()) emptyText else "Choose") },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        // Transparent layer so a tap anywhere on the field opens the list
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(top = 8.dp)
+                .clickable(enabled = options.isNotEmpty()) { open = true }
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            parts.sortedBy { it.name.lowercase() }.forEach { p ->
-                DropdownMenuItem(
-                    text = { Text(if (p.model.isBlank()) p.name else "${p.name} (${p.model})") },
-                    onClick = { onSelect(p.name); open = false }
-                )
+            options.forEach { (value, text) ->
+                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(value); open = false })
             }
         }
     }
+}
+
+@Composable
+fun PartPicker(parts: List<Part>, selected: String, onSelect: (String) -> Unit) {
+    Dropdown(
+        label = "Part",
+        options = parts.sortedBy { it.name.lowercase() }
+            .map { it.name to (if (it.model.isBlank()) it.name else "${it.name} (${it.model})") },
+        selected = selected,
+        onSelect = onSelect,
+        emptyText = "Add parts in Masters first"
+    )
 }
 
 @Composable
