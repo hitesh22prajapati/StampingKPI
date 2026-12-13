@@ -50,7 +50,7 @@ fun DashboardScreen(data: AppData) {
                 }
             }
         } else {
-            val missing = data.days.filter { it.rollout == 0 }.map { it.date }.sorted()
+            val missing = data.days.filter { it.rollout == 0 && it.date.startsWith(s.day.substring(0, 7)) }.map { it.date }.sorted()
             if (missing.isNotEmpty()) item {
                 SectionCard {
                     Text("Vehicles rolled out missing", fontWeight = FontWeight.Medium, color = BadColor)

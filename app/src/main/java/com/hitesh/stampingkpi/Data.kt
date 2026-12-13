@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-data class Part(val name: String, val model: String, val price: Double)
+data class Part(val name: String, val model: String, val price: Double, val aliases: String = "")
 
 data class DayEntry(
     val date: String,          // yyyy-MM-dd
@@ -52,7 +52,7 @@ class Store(private val file: File) {
 
     private fun parse(o: JSONObject): AppData {
         val parts = o.optJSONArray("parts").objects().map {
-            Part(it.getString("name"), it.optString("model", ""), it.getDouble("price"))
+            Part(it.getString("name"), it.optString("model", ""), it.getDouble("price"), it.optString("aliases", ""))
         }
         val days = o.optJSONArray("days").objects().map {
             DayEntry(
@@ -80,7 +80,7 @@ class Store(private val file: File) {
 
     private fun toJson(d: AppData) = JSONObject().apply {
         put("parts", JSONArray(d.parts.map {
-            JSONObject().put("name", it.name).put("model", it.model).put("price", it.price)
+            JSONObject().put("name", it.name).put("model", it.model).put("price", it.price).put("aliases", it.aliases)
         }))
         put("days", JSONArray(d.days.map {
             JSONObject().put("date", it.date).put("rollout", it.rollout)

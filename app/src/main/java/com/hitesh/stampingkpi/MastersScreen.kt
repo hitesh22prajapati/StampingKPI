@@ -40,6 +40,7 @@ private fun PartMaster(data: AppData, update: ((AppData) -> AppData) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var model by rememberSaveable { mutableStateOf("") }
     var price by rememberSaveable { mutableStateOf("") }
+    var aliases by rememberSaveable { mutableStateOf("") }
     var msg by rememberSaveable { mutableStateOf<String?>(null) }
     var ok by rememberSaveable { mutableStateOf(true) }
 
@@ -51,13 +52,15 @@ private fun PartMaster(data: AppData, update: ((AppData) -> AppData) -> Unit) {
             TextInput("Model", model, { model = it }, Modifier.weight(1f))
             NumField("Price (₹)", price, { price = it }, decimal = true, modifier = Modifier.weight(1f))
         }
+        TextInput("Other names in WhatsApp (optional, comma separated)", aliases, { aliases = it })
+        Caption("e.g. for SUNROOF: S.ROOF, SUN ROOF. Spaces, dots and capitals are ignored anyway.")
         Button(onClick = {
             val n = name.trim(); val p = price.toDoubleOrNull()
             if (n.isEmpty() || p == null || p < 0) {
                 ok = false; msg = "Enter a part name and a price."
             } else {
-                update { d -> d.copy(parts = d.parts.filter { !it.name.equals(n, ignoreCase = true) } + Part(n, model.trim(), p)) }
-                ok = true; msg = "Part saved."; name = ""; model = ""; price = ""
+                update { d -> d.copy(parts = d.parts.filter { !it.name.equals(n, ignoreCase = true) } + Part(n, model.trim(), p, aliases.trim())) }
+                ok = true; msg = "Part saved."; name = ""; model = ""; price = ""; aliases = ""
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("Save part") }
         Message(msg, ok)
@@ -67,7 +70,7 @@ private fun PartMaster(data: AppData, update: ((AppData) -> AppData) -> Unit) {
         HorizontalDivider()
         if (data.parts.isEmpty()) Caption("No parts yet.")
         data.parts.sortedBy { it.name.lowercase() }.forEach { p ->
-            TableRow(listOf(p.name, p.model, fmtInr(p.price, 0).removePrefix("₹")), w, trailing = {
+            TableRow(listOf(p.name + if (p.aliases.isNotBlank()) "\n(${p.aliases})" else "", p.model, fmtInr(p.price, 0).removePrefix("₹")), w, trailing = {
                 IconButton(onClick = { update { d -> d.copy(parts = d.parts.filter { it.name != p.name }) } }) {
                     Icon(Icons.Filled.Delete, contentDescription = "Remove ${p.name}")
                 }

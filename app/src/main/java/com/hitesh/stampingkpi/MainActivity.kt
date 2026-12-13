@@ -35,9 +35,31 @@ class MainActivity : ComponentActivity() {
     private val shared = mutableStateOf<String?>(null)
 
     private fun takeShared(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-            shared.value = intent.getStringExtra(Intent.EXTRA_TEXT)
+        if (intent?.action != Intent.ACTION_SEND) return
+        @Suppress("DEPRECATION")
+        val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+        val text = if (uri != null) readSharedFile(uri) else intent.getStringExtra(Intent.EXTRA_TEXT)
+        if (!text.isNullOrBlank()) shared.value = text
+    }
+
+    /** Exported WhatsApp chats arrive as a .txt file, sometimes inside a .zip. */
+    private fun readSharedFile(uri: android.net.Uri): String? = try {
+        contentResolver.openInputStream(uri)?.use { input ->
+            val bytes = input.readBytes()
+            val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+            if (!isZip) String(bytes, Charsets.UTF_8)
+            else java.util.zip.ZipInputStream(bytes.inputStream()).use { z ->
+                var found: String? = null
+                while (found == null) {
+                    val e = z.nextEntry ?: break
+                    if (e.name.endsWith(".txt", ignoreCase = true)) found = String(z.readBytes(), Charsets.UTF_8)
+                }
+                found
+            }
         }
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(this, "Couldn't read the shared file", android.widget.Toast.LENGTH_LONG).show()
+        null
     }
 
     override fun onNewIntent(intent: Intent) {
