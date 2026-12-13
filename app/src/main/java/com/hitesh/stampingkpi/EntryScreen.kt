@@ -63,9 +63,18 @@ private fun DailyForm(data: AppData, update: ((AppData) -> AppData) -> Unit) {
         Button(onClick = {
             val r = rollout.toIntOrNull(); val p = parts.toIntOrNull(); val h = hold.toIntOrNull()
             val a = avail.toIntOrNull(); val d = down.toIntOrNull()
-            if (r == null || p == null || h == null || a == null || d == null || r <= 0 || p <= 0 || a <= 0 || h > p || d > a) {
+            val problems = buildList {
+                if (r == null || r <= 0) add("enter vehicles rolled out")
+                if (p == null || p <= 0) add("enter parts produced")
+                if (h == null) add("enter hold qty (0 if none)")
+                if (a == null || a <= 0) add("enter available minutes")
+                if (d == null) add("enter downtime minutes (0 if none)")
+                if (p != null && h != null && h > p) add("hold qty can't be more than parts produced")
+                if (a != null && d != null && d > a) add("downtime can't be more than available minutes")
+            }
+            if (problems.isNotEmpty() || r == null || p == null || h == null || a == null || d == null) {
                 ok = false
-                msg = "Check the numbers: hold qty can't be more than parts produced, and downtime can't be more than available minutes."
+                msg = "Please " + problems.joinToString("; ") + "."
             } else {
                 val entry = DayEntry(date, r, p, h, a, d)
                 update { it.copy(days = it.days.filter { e -> e.date != date } + entry) }
