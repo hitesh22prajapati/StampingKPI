@@ -181,14 +181,12 @@ fun ExportCard(data: AppData) {
                 androidx.compose.material3.OutlinedButton(
                     onClick = { exportAndSend(ctx, data, excel = excel, email = false) }, modifier = Modifier.weight(1f)
                 ) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = null)
-                    Text("  Share $label")
+                    Text("Share $label")
                 }
                 androidx.compose.material3.OutlinedButton(
                     onClick = { exportAndSend(ctx, data, excel = excel, email = true) }, modifier = Modifier.weight(1f)
                 ) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Email, contentDescription = null)
-                    Text("  Email $label")
+                    Text("Email $label")
                 }
             }
         }
